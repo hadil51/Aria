@@ -48,7 +48,12 @@ def _message_role(message: Any) -> str:
 
 async def _stream_graph(request: Request, thread_id: str, message: str) -> AsyncIterator[str]:
     graph = request.app.state.graph
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {
+        "configurable": {"thread_id": thread_id},
+        "run_name": "aria_chat_turn",
+        "tags": ["aria", "chat"],
+        "metadata": {"thread_id": thread_id},
+    }
     inputs = {
         "messages": [HumanMessage(content=message)],
         "thread_id": thread_id,
