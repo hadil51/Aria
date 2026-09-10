@@ -42,6 +42,7 @@ def get_llm(temperature: float = 0.0) -> ChatMistralAI:
         model=settings.mistral_model,
         api_key=settings.mistral_api_key,
         temperature=temperature,
+        streaming=True,
     )
 
 
@@ -121,15 +122,18 @@ def generate_node(state: AriaState) -> dict[str, Any]:
 
     context = "\n\n".join(context_parts)
     llm = get_llm()
-    response = llm.invoke(
-        [
-            SystemMessage(content=GENERATE_SYSTEM),
-            HumanMessage(
-                content=f"Question: {query}\n\nContext:\n{context}\n\nAnswer grounded in the context:"
-            ),
-        ]
-    )
-    answer = str(response.content).strip()
+    messages = [
+        SystemMessage(content=GENERATE_SYSTEM),
+        HumanMessage(
+            content=f"Question: {query}\n\nContext:\n{context}\n\nAnswer grounded in the context:"
+        ),
+    ]
+    parts: list[str] = []
+    for chunk in llm.stream(messages):
+        token = chunk.content if hasattr(chunk, "content") else str(chunk)
+        if token:
+            parts.append(str(token))
+    answer = "".join(parts).strip()
     declined = "I do not have enough information in the company documents" in answer
     unique_citations = []
     seen = set()
