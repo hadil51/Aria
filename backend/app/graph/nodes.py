@@ -72,25 +72,29 @@ def _detect_live_info(query: str) -> bool:
 def input_filter_node(state: AriaState) -> dict[str, Any]:
     raw = _latest_user_text(state)
     thread_id = state.get("thread_id", "unknown")
-    allowed, reason = check_input(raw)
-    if not allowed:
-        write_audit_event(thread_id, "input_blocked", {"reason": reason})
-        return {
-            "query": raw,
-            "final_answer": reason or "Request blocked.",
-            "declined": True,
-            "citations": [],
-            "messages": [AIMessage(content=reason or "Request blocked.")],
-            "redaction_log": state.get("redaction_log") or [],
-            "blocked": True,
-        }
-
     result = redact(raw)
     redaction_log = list(state.get("redaction_log") or [])
     if result.redacted:
         entry = {"stage": "input", "entities": result.entities}
         redaction_log.append(entry)
         write_audit_event(thread_id, "pii_redacted", entry)
+
+    allowed, reason = check_input(result.text)
+    if not allowed:
+        write_audit_event(thread_id, "input_blocked", {"reason": reason})
+        blocked_text = reason or "Request blocked."
+        return {
+            "query": result.text,
+            "final_answer": blocked_text,
+            "declined": True,
+            "citations": [],
+            "messages": [
+                HumanMessage(content=result.text),
+                AIMessage(content=blocked_text),
+            ],
+            "redaction_log": redaction_log,
+            "blocked": True,
+        }
 
     return {
         "query": result.text,

@@ -21,16 +21,23 @@ export function useChatStream() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const assistantIdRef = useRef<string | null>(null);
+  const hydratedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    hydratedRef.current = false;
     fetchHistory(threadId)
       .then((history) => {
-        if (!cancelled) setMessages(history);
+        if (!cancelled) {
+          setMessages(history);
+          hydratedRef.current = true;
+        }
       })
       .catch(() => {
-        if (!cancelled) setMessages([]);
+        if (!cancelled) {
+          setMessages([]);
+          hydratedRef.current = true;
+        }
       });
     return () => {
       cancelled = true;
@@ -50,7 +57,6 @@ export function useChatStream() {
         content: trimmed,
       };
       const assistantId = `assistant-${Date.now()}`;
-      assistantIdRef.current = assistantId;
       setMessages((prev) => [
         ...prev,
         userMessage,
@@ -66,7 +72,11 @@ export function useChatStream() {
               )
             );
           },
-          onMetadata: (meta: { declined: boolean; citations: Citation[]; final_answer: string }) => {
+          onMetadata: (meta: {
+            declined: boolean;
+            citations: Citation[];
+            final_answer: string;
+          }) => {
             setMessages((prev) =>
               prev.map((msg) =>
                 msg.id === assistantId

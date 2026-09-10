@@ -46,6 +46,21 @@ def _message_role(message: Any) -> str:
     return "unknown"
 
 
+def _parse_citations(content: str) -> list[dict[str, Any]]:
+    import re
+
+    found = re.findall(r"\[source:([^:\]]+):(\d+)\]", content)
+    citations = []
+    seen = set()
+    for source, page in found:
+        key = (source, page)
+        if key in seen:
+            continue
+        seen.add(key)
+        citations.append({"source": source, "page": int(page)})
+    return citations
+
+
 async def _stream_graph(request: Request, thread_id: str, message: str) -> AsyncIterator[str]:
     graph = request.app.state.graph
     config = {
@@ -55,7 +70,6 @@ async def _stream_graph(request: Request, thread_id: str, message: str) -> Async
         "metadata": {"thread_id": thread_id},
     }
     inputs = {
-        "messages": [HumanMessage(content=message)],
         "thread_id": thread_id,
         "query": message,
         "rewrite_count": 0,
@@ -64,6 +78,7 @@ async def _stream_graph(request: Request, thread_id: str, message: str) -> Async
         "tool_results": [],
         "citations": [],
         "declined": False,
+        "blocked": False,
         "redaction_log": [],
         "audit_events": [],
         "needs_live_info": False,
@@ -72,15 +87,19 @@ async def _stream_graph(request: Request, thread_id: str, message: str) -> Async
     yield format_sse("status", {"stage": "started"})
 
     final_state: dict[str, Any] = {}
+    tokens_emitted = False
     try:
         async for event in graph.astream_events(inputs, config=config, version="v2"):
             kind = event.get("event")
-            if kind == "on_chat_model_stream":
+            metadata = event.get("metadata") or {}
+            node = metadata.get("langgraph_node")
+            if kind == "on_chat_model_stream" and node == "generate":
                 chunk = event.get("data", {}).get("chunk")
                 token = ""
                 if chunk is not None:
                     token = str(getattr(chunk, "content", "") or "")
                 if token:
+                    tokens_emitted = True
                     yield format_sse("token", {"token": token})
             elif kind == "on_chain_end" and event.get("name") == "LangGraph":
                 output = event.get("data", {}).get("output") or {}
@@ -95,7 +114,7 @@ async def _stream_graph(request: Request, thread_id: str, message: str) -> Async
         declined = bool(final_state.get("declined"))
         citations = final_state.get("citations") or []
 
-        if answer and declined:
+        if answer and not tokens_emitted:
             yield format_sse("token", {"token": answer})
 
         yield format_sse(
@@ -139,16 +158,17 @@ async def chat_history(thread_id: str, request: Request):
         return {"thread_id": thread_id, "messages": []}
 
     values = snapshot.values
+    decline_text = "I do not have enough information in the company documents"
     messages = []
     for msg in values.get("messages") or []:
         role = _message_role(msg)
         if role not in ("user", "assistant"):
             continue
-        messages.append({"role": role, "content": _message_content(msg)})
+        content = _message_content(msg)
+        item: dict[str, Any] = {"role": role, "content": content}
+        if role == "assistant":
+            item["citations"] = _parse_citations(content)
+            item["declined"] = decline_text in content or content.startswith("Request blocked")
+        messages.append(item)
 
-    return {
-        "thread_id": thread_id,
-        "messages": messages,
-        "citations": values.get("citations") or [],
-        "declined": bool(values.get("declined")),
-    }
+    return {"thread_id": thread_id, "messages": messages}

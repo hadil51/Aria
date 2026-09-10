@@ -20,10 +20,20 @@ export async function fetchHistory(threadId: string): Promise<ChatMessage[]> {
   }
   const data = await response.json();
   return (data.messages || []).map(
-    (msg: { role: "user" | "assistant"; content: string }, index: number) => ({
+    (
+      msg: {
+        role: "user" | "assistant";
+        content: string;
+        citations?: Citation[];
+        declined?: boolean;
+      },
+      index: number
+    ) => ({
       id: `${threadId}-${index}`,
       role: msg.role,
       content: msg.content,
+      citations: msg.citations || [],
+      declined: Boolean(msg.declined),
     })
   );
 }
