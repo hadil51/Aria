@@ -8,6 +8,7 @@ from app.graph.nodes import (
     output_filter_node,
     retrieve_node,
     rewrite_node,
+    tools_node,
 )
 from app.graph.state import AriaState
 
@@ -18,6 +19,7 @@ def build_graph(checkpointer=None):
     graph.add_node("retrieve", retrieve_node)
     graph.add_node("grade", grade_node)
     graph.add_node("rewrite", rewrite_node)
+    graph.add_node("tools", tools_node)
     graph.add_node("generate", generate_node)
     graph.add_node("output_filter", output_filter_node)
 
@@ -37,10 +39,11 @@ def build_graph(checkpointer=None):
         {
             "generate": "generate",
             "rewrite": "rewrite",
-            "tools": "generate",
+            "tools": "tools",
         },
     )
     graph.add_edge("rewrite", "retrieve")
+    graph.add_edge("tools", "generate")
     graph.add_edge("generate", "output_filter")
     graph.add_edge("output_filter", END)
     return graph.compile(checkpointer=checkpointer)

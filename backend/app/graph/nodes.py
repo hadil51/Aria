@@ -11,6 +11,8 @@ from app.rag.rewriter import rewrite_query
 from app.safety.audit import write_audit_event
 from app.safety.filters import check_input, check_output
 from app.safety.pii import redact
+from app.tools.document_lookup import document_lookup
+from app.tools.web_search import web_search
 
 
 DECLINE_MESSAGE = (
@@ -127,6 +129,18 @@ def rewrite_node(state: AriaState) -> dict[str, Any]:
         "retrieved_docs": [],
         "graded_docs": [],
     }
+
+
+def tools_node(state: AriaState) -> dict[str, Any]:
+    query = state.get("query") or _latest_user_text(state)
+    thread_id = state.get("thread_id", "unknown")
+    results = [web_search(query), document_lookup(query)]
+    write_audit_event(
+        thread_id,
+        "tools_called",
+        {"tools": [r.get("tool") for r in results], "query": query},
+    )
+    return {"tool_results": results}
 
 
 def generate_node(state: AriaState) -> dict[str, Any]:
