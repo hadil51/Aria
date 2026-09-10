@@ -8,6 +8,9 @@ from app.graph.state import AriaState
 from app.rag.grader import grade_documents
 from app.rag.retriever import retrieve_similar
 from app.rag.rewriter import rewrite_query
+from app.safety.audit import write_audit_event
+from app.safety.filters import check_input, check_output
+from app.safety.pii import redact
 
 
 DECLINE_MESSAGE = (
@@ -64,8 +67,40 @@ def _detect_live_info(query: str) -> bool:
     return any(marker in lowered for marker in LIVE_INFO_MARKERS)
 
 
+def input_filter_node(state: AriaState) -> dict[str, Any]:
+    raw = _latest_user_text(state)
+    thread_id = state.get("thread_id", "unknown")
+    allowed, reason = check_input(raw)
+    if not allowed:
+        write_audit_event(thread_id, "input_blocked", {"reason": reason})
+        return {
+            "query": raw,
+            "final_answer": reason or "Request blocked.",
+            "declined": True,
+            "citations": [],
+            "messages": [AIMessage(content=reason or "Request blocked.")],
+            "redaction_log": state.get("redaction_log") or [],
+            "blocked": True,
+        }
+
+    result = redact(raw)
+    redaction_log = list(state.get("redaction_log") or [])
+    if result.redacted:
+        entry = {"stage": "input", "entities": result.entities}
+        redaction_log.append(entry)
+        write_audit_event(thread_id, "pii_redacted", entry)
+
+    return {
+        "query": result.text,
+        "messages": [HumanMessage(content=result.text)],
+        "redaction_log": redaction_log,
+        "blocked": False,
+        "rewrite_count": 0,
+    }
+
+
 def retrieve_node(state: AriaState) -> dict[str, Any]:
-    query = _latest_user_text(state)
+    query = state.get("query") or _latest_user_text(state)
     docs = retrieve_similar(query)
     return {
         "query": query,
@@ -149,3 +184,46 @@ def generate_node(state: AriaState) -> dict[str, Any]:
         "citations": [] if declined else unique_citations,
         "messages": [AIMessage(content=answer)],
     }
+
+
+def output_filter_node(state: AriaState) -> dict[str, Any]:
+    answer = state.get("final_answer") or ""
+    thread_id = state.get("thread_id", "unknown")
+    allowed, reason = check_output(answer)
+    if not allowed:
+        safe = reason or "Response blocked by output filter."
+        write_audit_event(thread_id, "output_blocked", {"reason": reason})
+        return {
+            "final_answer": safe,
+            "declined": True,
+            "citations": [],
+            "messages": [AIMessage(content=safe)],
+        }
+
+    result = redact(answer)
+    redaction_log = list(state.get("redaction_log") or [])
+    if result.redacted:
+        entry = {"stage": "output", "entities": result.entities}
+        redaction_log.append(entry)
+        write_audit_event(thread_id, "pii_redacted", entry)
+
+    citations = state.get("citations") or []
+    write_audit_event(
+        thread_id,
+        "turn_complete",
+        {
+            "redactions_applied": redaction_log,
+            "tools_called": [t.get("tool") for t in (state.get("tool_results") or [])],
+            "sources_cited": citations,
+            "declined": bool(state.get("declined")),
+            "rewrite_count": state.get("rewrite_count", 0),
+        },
+    )
+
+    if result.redacted:
+        return {
+            "final_answer": result.text,
+            "redaction_log": redaction_log,
+            "messages": [AIMessage(content=result.text)],
+        }
+    return {"redaction_log": redaction_log}

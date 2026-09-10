@@ -2,6 +2,12 @@ from app.config import settings
 from app.graph.state import AriaState
 
 
+def route_after_input(state: AriaState) -> str:
+    if state.get("blocked"):
+        return "output_filter"
+    return "retrieve"
+
+
 def route_after_grade(state: AriaState) -> str:
     graded = state.get("graded_docs") or []
     if graded:

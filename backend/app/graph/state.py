@@ -15,5 +15,6 @@ class AriaState(TypedDict, total=False):
     final_answer: str
     citations: list[dict[str, Any]]
     declined: bool
+    blocked: bool
     redaction_log: list[dict[str, Any]]
     audit_events: list[dict[str, Any]]

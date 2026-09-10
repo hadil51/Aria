@@ -7,14 +7,17 @@ from app.api import chat, documents, health
 from app.config import settings
 from app.graph.build import build_graph
 from app.memory.checkpointer import close_pool, get_checkpointer
+from app.safety.audit import close_audit_pool, ensure_audit_table
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    ensure_audit_table()
     checkpointer = get_checkpointer()
     app.state.graph = build_graph(checkpointer=checkpointer)
     yield
     close_pool()
+    close_audit_pool()
 
 
 app = FastAPI(title="Aria", lifespan=lifespan)
