@@ -1,5 +1,3 @@
-from typing import Literal
-
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
@@ -17,7 +15,7 @@ Be strict: mark relevant only if the chunk directly supports an answer."""
 
 
 def grade_chunk(query: str, chunk_content: str) -> GradeResult:
-    llm = get_llm(temperature=0.0).with_structured_output(GradeResult)
+    llm = get_llm(temperature=0.0, streaming=False).with_structured_output(GradeResult)
     result = llm.invoke(
         [
             SystemMessage(content=GRADE_SYSTEM),
@@ -28,7 +26,10 @@ def grade_chunk(query: str, chunk_content: str) -> GradeResult:
     )
     if isinstance(result, GradeResult):
         return result
-    return GradeResult(relevant=bool(getattr(result, "relevant", False)), reason=str(getattr(result, "reason", "")))
+    return GradeResult(
+        relevant=bool(getattr(result, "relevant", False)),
+        reason=str(getattr(result, "reason", "")),
+    )
 
 
 def grade_documents(query: str, docs: list[dict]) -> list[dict]:

@@ -10,7 +10,7 @@ Return only the rewritten query text."""
 
 
 def rewrite_query(query: str, conversation_hint: str = "") -> str:
-    llm = get_llm(temperature=0.2)
+    llm = get_llm(temperature=0.2, streaming=False)
     hint = f"\nConversation context: {conversation_hint}" if conversation_hint else ""
     response = llm.invoke(
         [

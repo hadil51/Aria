@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from typing import Any
+import re
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -47,8 +48,6 @@ def _message_role(message: Any) -> str:
 
 
 def _parse_citations(content: str) -> list[dict[str, Any]]:
-    import re
-
     found = re.findall(r"\[source:([^:\]]+):(\d+)\]", content)
     citations = []
     seen = set()
