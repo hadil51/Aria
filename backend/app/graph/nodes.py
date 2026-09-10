@@ -5,7 +5,9 @@ from langchain_mistralai import ChatMistralAI
 
 from app.config import settings
 from app.graph.state import AriaState
+from app.rag.grader import grade_documents
 from app.rag.retriever import retrieve_similar
+from app.rag.rewriter import rewrite_query
 
 
 DECLINE_MESSAGE = (
@@ -20,6 +22,19 @@ I do not have enough information in the company documents to answer that.
 Cite sources inline using [source:filename:page] when you use a document chunk.
 Do not invent facts, policies, prices, or procedures that are not in the context.
 Keep answers concise and practical."""
+
+LIVE_INFO_MARKERS = (
+    "current price",
+    "live status",
+    "right now",
+    "today's",
+    "real-time",
+    "realtime",
+    "latest news",
+    "current status",
+    "outage",
+    "is the site down",
+)
 
 
 def get_llm(temperature: float = 0.0) -> ChatMistralAI:
@@ -43,18 +58,43 @@ def _latest_user_text(state: AriaState) -> str:
     return ""
 
 
+def _detect_live_info(query: str) -> bool:
+    lowered = query.lower()
+    return any(marker in lowered for marker in LIVE_INFO_MARKERS)
+
+
 def retrieve_node(state: AriaState) -> dict[str, Any]:
     query = _latest_user_text(state)
     docs = retrieve_similar(query)
     return {
         "query": query,
         "retrieved_docs": docs,
+        "needs_live_info": _detect_live_info(query),
         "rewrite_count": state.get("rewrite_count", 0),
     }
 
 
+def grade_node(state: AriaState) -> dict[str, Any]:
+    query = state.get("query") or _latest_user_text(state)
+    docs = state.get("retrieved_docs") or []
+    graded = grade_documents(query, docs) if docs else []
+    return {"graded_docs": graded, "query": query}
+
+
+def rewrite_node(state: AriaState) -> dict[str, Any]:
+    original = state.get("query") or _latest_user_text(state)
+    count = state.get("rewrite_count", 0) + 1
+    rewritten = rewrite_query(original)
+    return {
+        "query": rewritten,
+        "rewrite_count": count,
+        "retrieved_docs": [],
+        "graded_docs": [],
+    }
+
+
 def generate_node(state: AriaState) -> dict[str, Any]:
-    docs = state.get("graded_docs") or state.get("retrieved_docs") or []
+    docs = state.get("graded_docs") or []
     tool_results = state.get("tool_results") or []
     query = state.get("query") or _latest_user_text(state)
 

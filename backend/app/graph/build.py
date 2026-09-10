@@ -1,22 +1,28 @@
 from langgraph.graph import END, START, StateGraph
 
-from app.graph.edges import route_after_retrieve
-from app.graph.nodes import generate_node, retrieve_node
+from app.graph.edges import route_after_grade
+from app.graph.nodes import generate_node, grade_node, retrieve_node, rewrite_node
 from app.graph.state import AriaState
 
 
 def build_graph(checkpointer=None):
     graph = StateGraph(AriaState)
     graph.add_node("retrieve", retrieve_node)
+    graph.add_node("grade", grade_node)
+    graph.add_node("rewrite", rewrite_node)
     graph.add_node("generate", generate_node)
+
     graph.add_edge(START, "retrieve")
+    graph.add_edge("retrieve", "grade")
     graph.add_conditional_edges(
-        "retrieve",
-        route_after_retrieve,
+        "grade",
+        route_after_grade,
         {
             "generate": "generate",
-            "rewrite": "generate",
+            "rewrite": "rewrite",
+            "tools": "generate",
         },
     )
+    graph.add_edge("rewrite", "retrieve")
     graph.add_edge("generate", END)
     return graph.compile(checkpointer=checkpointer)
