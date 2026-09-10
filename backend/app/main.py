@@ -5,11 +5,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import chat, documents, health
 from app.config import settings
+from app.graph.build import build_graph
+from app.memory.checkpointer import close_pool, get_checkpointer
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    checkpointer = get_checkpointer()
+    app.state.graph = build_graph(checkpointer=checkpointer)
     yield
+    close_pool()
 
 
 app = FastAPI(title="Aria", lifespan=lifespan)
