@@ -1,7 +1,7 @@
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from app.graph.nodes import get_llm
+from app.llm import get_llm
 
 
 class GradeResult(BaseModel):

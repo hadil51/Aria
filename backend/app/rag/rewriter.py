@@ -1,6 +1,6 @@
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app.graph.nodes import get_llm
+from app.llm import get_llm
 
 
 REWRITE_SYSTEM = """You rewrite customer support questions to improve document retrieval.

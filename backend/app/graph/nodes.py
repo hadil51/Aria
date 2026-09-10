@@ -1,10 +1,9 @@
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langchain_mistralai import ChatMistralAI
 
-from app.config import settings
 from app.graph.state import AriaState
+from app.llm import get_llm
 from app.rag.grader import grade_documents
 from app.rag.retriever import retrieve_similar
 from app.rag.rewriter import rewrite_query
@@ -40,15 +39,6 @@ LIVE_INFO_MARKERS = (
     "outage",
     "is the site down",
 )
-
-
-def get_llm(temperature: float = 0.0, streaming: bool = True) -> ChatMistralAI:
-    return ChatMistralAI(
-        model=settings.mistral_model,
-        api_key=settings.mistral_api_key,
-        temperature=temperature,
-        streaming=streaming,
-    )
 
 
 def _latest_user_text(state: AriaState) -> str:
