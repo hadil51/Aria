@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Document-grounded AI customer support — cites sources, declines when the corpus has no answer.</strong>
+  <strong>AI Customer Support Agent</strong>
 </p>
 
 <p align="center">
