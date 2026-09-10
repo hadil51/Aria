@@ -1,0 +1,21 @@
+Aria Product FAQ
+
+What is Aria Cloud?
+Aria Cloud is a hosted document management platform for mid-size teams. Plans start at the Starter tier for up to 10 users.
+
+Pricing Tiers
+Starter: $29 per user per month, 50 GB storage, email support.
+Team: $59 per user per month, 250 GB storage, priority email and chat support.
+Business: $99 per user per month, 1 TB storage, dedicated account manager, SSO, and audit logs.
+
+How do I reset my password?
+Go to the login page, click Forgot Password, and enter the email associated with your account.
+A reset link expires after 60 minutes. If you do not receive the email, check spam or contact support.
+
+Can I export my data?
+Yes. Account owners can export all documents as a ZIP archive from Settings > Data Export.
+Exports complete within 24 hours and the download link remains valid for 7 days.
+
+Does Aria support SSO?
+SSO via SAML 2.0 and OIDC is available on the Business plan only.
+Contact your account manager to enable SSO for your organization.
