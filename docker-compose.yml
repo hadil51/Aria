@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: aria
+      POSTGRES_PASSWORD: aria
+      POSTGRES_DB: aria
+    ports:
+      - "5432:5432"
+    volumes:
+      - aria_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aria -d aria"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      DATABASE_URL: postgresql://aria:aria@db:5432/aria
+      CHROMA_PERSIST_DIR: /app/data/chroma
+      DOCS_SOURCE_DIR: /app/data/sample_docs
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      LANGSMITH_PROJECT: aria
+      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-true}
+      MCP_WEB_SEARCH_URL: ${MCP_WEB_SEARCH_URL:-}
+      ALLOWED_ORIGINS: http://localhost:5173,http://localhost:3000
+    volumes:
+      - aria_chroma:/app/data/chroma
+      - ./backend/data/sample_docs:/app/data/sample_docs
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  aria_pg:
+  aria_chroma:
